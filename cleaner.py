@@ -21,7 +21,7 @@ class CleaningOptions:
     drop_duplicates: bool = True
     duplicate_subset: list[str] = field(default_factory=list)
     missing_strategy: str = "keep"  # "keep" | "drop_rows" | "fill_default"
-    default_text_value: str = "غير محدد"
+    default_text_value: str = "غير محدد / Unspecified"
     default_numeric_value: float = 0.0
     numeric_columns: list[str] = field(default_factory=list)
     date_columns: list[str] = field(default_factory=list)
@@ -55,10 +55,10 @@ def clean_excel_dataframe(
     def log_change(step: str, column: str, details: str, affected_rows: int) -> None:
         changelog.append(
             {
-                "الخطوة": step,
-                "العمود": column,
-                "التفاصيل": details,
-                "عدد_الصفوف_المتأثرة": int(affected_rows),
+                "الخطوة / Step": step,
+                "العمود / Column": column,
+                "التفاصيل / Details": details,
+                "عدد_الصفوف_المتأثرة / Affected_Rows": int(affected_rows),
             }
         )
 
@@ -82,9 +82,9 @@ def clean_excel_dataframe(
         if rename_map:
             work_df = work_df.rename(columns=rename_map)
             log_change(
-                "توحيد أسماء الأعمدة",
-                "جميع الأعمدة",
-                f"تمت إعادة تسمية {len(rename_map)} عموداً",
+                "توحيد أسماء الأعمدة / Normalize Column Names",
+                "جميع الأعمدة / All Columns",
+                f"تمت إعادة تسمية {len(rename_map)} عموداً / Renamed {len(rename_map)} columns",
                 len(work_df),
             )
 
@@ -142,9 +142,9 @@ def clean_excel_dataframe(
         if changed_count > 0:
             work_df.loc[non_null_mask, col] = after_vals
             log_change(
-                "تنظيف النصوص والعربية",
+                "تنظيف النصوص والعربية / Clean Text & Arabic",
                 str(col),
-                "إزالة المسافات الزائدة وتطبيع النصوص",
+                "إزالة المسافات الزائدة وتطبيع النصوص / Removed extra spaces and normalized text",
                 changed_count,
             )
 
@@ -163,9 +163,9 @@ def clean_excel_dataframe(
         work_df[col] = converted
         if invalid_count > 0:
             log_change(
-                "تحويل نوع رقمي",
+                "تحويل نوع رقمي / Convert to Numeric",
                 str(col),
-                "تم تحويل القيم غير الرقمية إلى قيمة مفقودة لعدم تطابق النوع",
+                "تم تحويل القيم غير الرقمية إلى قيمة مفقودة / Converted non-numeric values to missing",
                 invalid_count,
             )
 
@@ -178,9 +178,9 @@ def clean_excel_dataframe(
         work_df[col] = converted_dt.dt.strftime("%Y-%m-%d").where(converted_dt.notna(), pd.NA)
         if invalid_dt_count > 0:
             log_change(
-                "توحيد صيغة التاريخ",
+                "توحيد صيغة التاريخ / Standardize Date Format",
                 str(col),
-                "تحويل التواريخ إلى YYYY-MM-DD وتمييز غير الصالح منها كقيمة مفقودة",
+                "تحويل التواريخ إلى YYYY-MM-DD وتمييز غير الصالح منها / Formatted dates to YYYY-MM-DD and marked invalid ones",
                 invalid_dt_count,
             )
 
@@ -189,14 +189,24 @@ def clean_excel_dataframe(
         work_df = work_df.dropna(how="all")
         removed = before_len - len(work_df)
         if removed > 0:
-            log_change("حذف الصفوف الفارغة", "جميع الأعمدة", "حذف صفوف فارغة بالكامل", removed)
+            log_change(
+                "حذف الصفوف الفارغة / Drop Empty Rows",
+                "جميع الأعمدة / All Columns",
+                "حذف صفوف فارغة بالكامل / Removed completely empty rows",
+                removed,
+            )
 
     if options.missing_strategy == "drop_rows":
         before_len = len(work_df)
         work_df = work_df.dropna()
         removed = before_len - len(work_df)
         if removed > 0:
-            log_change("حذف صفوف القيم المفقودة", "جميع الأعمدة", "حذف أي صف يحتوي على قيمة مفقودة", removed)
+            log_change(
+                "حذف صفوف القيم المفقودة / Drop Missing Rows",
+                "جميع الأعمدة / All Columns",
+                "حذف أي صف يحتوي على قيمة مفقودة / Removed any row with missing values",
+                removed,
+            )
 
     elif options.missing_strategy == "fill_default":
         for col in work_df.columns:
@@ -210,9 +220,9 @@ def clean_excel_dataframe(
                 work_df[col] = work_df[col].fillna(options.default_text_value)
                 fill_label = options.default_text_value
             log_change(
-                "تعويض القيم المفقودة",
+                "تعويض القيم المفقودة / Fill Missing Values",
                 str(col),
-                f"تعويض القيم الفارغة بالقيمة: {fill_label}",
+                f"تعويض القيم الفارغة بالقيمة: {fill_label} / Filled missing values with: {fill_label}",
                 missing_count,
             )
 
@@ -222,14 +232,26 @@ def clean_excel_dataframe(
         work_df = work_df.drop_duplicates(subset=subset, keep="first")
         removed_dups = before_len - len(work_df)
         if removed_dups > 0:
-            scope = ", ".join(subset) if subset else "جميع الأعمدة"
-            log_change("حذف التكرار", scope, "الاحتفاظ بأول سجل وحذف المكررات", removed_dups)
+            scope = ", ".join(subset) if subset else "جميع الأعمدة / All Columns"
+            log_change(
+                "حذف التكرار / Remove Duplicates",
+                scope,
+                "الاحتفاظ بأول سجل وحذف المكررات / Kept first record and removed duplicates",
+                removed_dups,
+            )
 
     work_df = work_df.reset_index(drop=True)
     changelog_df = pd.DataFrame(changelog)
     if changelog_df.empty:
         changelog_df = pd.DataFrame(
-            [{"الخطوة": "لا توجد تعديلات", "العمود": "-", "التفاصيل": "البيانات مطابقة للإعدادات", "عدد_الصفوف_المتأثرة": 0}]
+            [
+                {
+                    "الخطوة / Step": "لا توجد تعديلات / No Changes",
+                    "العمود / Column": "-",
+                    "التفاصيل / Details": "البيانات مطابقة للإعدادات / Data already matches settings",
+                    "عدد_الصفوف_المتأثرة / Affected_Rows": 0,
+                }
+            ]
         )
 
     return work_df, changelog_df
